@@ -1,0 +1,55 @@
+name: SSH with Playit + Fallback sshx (Keep Alive)
+
+on: workflow_dispatch
+
+jobs:
+  ssh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup OpenSSH
+        run: |
+          sudo apt update
+          sudo apt install -y openssh-server
+          echo "root:123456" | sudo chpasswd
+          sudo mkdir -p /var/run/sshd
+          sudo sed -i 's/#PasswordAuthentication yes/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          sudo sed -i 's/PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          sudo service ssh start
+          echo "✅ SSH server running with user: root password: 123456"
+
+      - name: Install Playit Tunnel
+        run: |
+          curl -SsL https://playit-cloud.github.io/ppa/key.gpg | gpg --dearmor | sudo tee /usr/share/keyrings/playit.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/playit.gpg] https://playit-cloud.github.io/ppa/ubuntu stable main" | sudo tee /etc/apt/sources.list.d/playit.list
+          sudo apt update
+          sudo apt install -y playit
+          nohup playit > /tmp/playit.log 2>&1 &
+          sleep 15
+          echo "===== PLAYIT LOGS ====="
+          cat /tmp/playit.log || true
+
+      - name: Start sshx.io as fallback
+        run: |
+          curl -sSf https://sshx.io/get | sh > /tmp/sshx.log 2>&1 &
+          sleep 10
+          echo "===== SSHX LOGS ====="
+          cat /tmp/sshx.log || true
+
+      - name: Print Connection Info
+        run: |
+          echo "===================================="
+          echo "👉 SSH Login Details"
+          echo "Username: root"
+          echo "Password: 123456"
+          echo ""
+          echo "🔗 Playit Tunnel:"
+          grep -Eo "ssh [^ ]+@[^ ]+ -p [0-9]+" /tmp/playit.log || echo "⚠️ Playit not available"
+          echo ""
+          echo "🔗 SSHX Fallback:"
+          grep -Eo "https://sshx.io/[a-zA-Z0-9]+" /tmp/sshx.log || echo "⚠️ sshx not available"
+          echo "===================================="
+
+      - name: Keep Alive
+        run: |
+          echo "🔄 Keeping session alive for 6 hours..."
+          sleep 21600
