@@ -1,0 +1,39 @@
+name: SSH with Playit + Fallback sshx (Keep Alive)
+
+on: workflow_dispatch
+
+jobs:
+  ssh:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Setup OpenSSH
+      run: |
+        sudo apt update
+        sudo apt install -y openssh-server
+        sudo systemctl enable ssh
+        sudo systemctl start ssh
+        echo "root:root" | sudo chpasswd
+
+    - name: Install Playit Tunnel
+      run: |
+        wget https://github.com/playit-cloud/playit-agent/releases/latest/download/playit-linux-amd64 -O playit
+        chmod +x playit
+        ./playit &
+
+    - name: Start sshx.io as fallback
+      run: |
+        curl -sSf https://sshx.io/get | sh &
+
+    - name: Print Connection Info
+      run: |
+        echo "===================================="
+        echo " ✅ SSH server is running on port 22"
+        echo " ✅ Username: root"
+        echo " ✅ Password: root"
+        echo "Use either Playit tunnel link (if shown above) OR sshx.io fallback link (shown above)."
+        echo "===================================="
+
+    - name: Keep Alive
+      run: |
+        echo "Runner will stay alive for 6 hours..."
+        sleep 21600
